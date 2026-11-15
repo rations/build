@@ -14,9 +14,10 @@ function extension_prepare_config__prepare_cryptroot() {
 	add_packages_to_image cryptsetup cryptsetup-initramfs
 
 	# Unlocks other /etc/crypttab entries at boot. Older releases have it in systemd.
+	# Devuan (sysvinit): cryptsetup's own init scripts (cryptdisks, cryptdisks-early) do it.
 	case "${RELEASE}" in
 		bookworm | noble) ;;
-		*) add_packages_to_image systemd-cryptsetup ;;
+		*) is_devuan_release "${RELEASE}" || add_packages_to_image systemd-cryptsetup ;;
 	esac
 
 	# Config for cryptroot, a boot partition is required.
