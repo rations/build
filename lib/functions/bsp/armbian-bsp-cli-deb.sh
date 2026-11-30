@@ -492,6 +492,7 @@ function board_side_bsp_cli_postrm() { # not run here
 				update-rc.d -f "${service}" remove > /dev/null 2>&1
 			done
 		fi
+		update-alternatives --remove newt-palette /etc/newt/palette.armbian > /dev/null 2>&1 || true
 	fi
 }
 
@@ -509,6 +510,9 @@ function board_side_bsp_cli_postinst_base() {
 	if [[ -n "$(grep -w '^ENABLED=false' /etc/default/log2ram 2> /dev/null)" ]]; then
 		sed -i "s/^ENABLED=.*/ENABLED=false/" /etc/default/armbian-ramlog
 	fi
+
+	# libnewt before 0.52.25 (bookworm, noble) reads /etc/newt/palette. Put Armbian colors above Ubuntu magenta (50).
+	update-alternatives --install /etc/newt/palette newt-palette /etc/newt/palette.armbian 60 > /dev/null 2>&1 || true
 
 	# fix boot delay "waiting for suspend/resume device"
 	if [[ -f "/etc/initramfs-tools/initramfs.conf" ]]; then
@@ -581,7 +585,7 @@ function board_side_bsp_cli_postinst_finish() {
 
 	# Reload services
 	if command -v systemctl > /dev/null 2>&1; then
-		systemctl --no-reload enable armbian-hardware-monitor.service armbian-hardware-optimize.service armbian-zram-config.service armbian-led-state.service > /dev/null 2>&1
+		systemctl --no-reload enable armbian-hardware-monitor.service armbian-hardware-optimize.service armbian-zram-config.service armbian-led-state.service armbian-console-loglevel.service > /dev/null 2>&1
 	else
 		# sysvinit (Devuan): "defaults" only adds links that are missing, so services disabled by the user stay disabled
 		for service in armbian-hardware-monitor armbian-hardware-optimize armbian-zram-config armbian-led-state; do
