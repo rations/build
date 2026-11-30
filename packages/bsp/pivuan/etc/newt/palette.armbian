@@ -1,0 +1,20 @@
+# Pivuan colors for newt (whiptail, debconf): black background, the logo's grey and red, no purple.
+# Replaces Armbian's palette of the same name (packages/bsp/common), which the BSP postinst and
+# /etc/profile.d/armbian-newt-colors.sh point to.
+root=white,black
+roottext=white,black
+helpline=white,black
+title=red,lightgray
+border=black,lightgray
+button=white,red
+compactbutton=black,lightgray
+checkbox=black,lightgray
+actcheckbox=white,red
+entry=white,black
+disabledentry=gray,lightgray
+label=black,lightgray
+actlistbox=white,red
+actsellistbox=white,red
+sellistbox=red,lightgray
+emptyscale=,black
+fullscale=,red
