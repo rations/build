@@ -22,17 +22,35 @@ PROG=/usr/lib/armbian/armbian-zram-config
 # shellcheck source=/dev/null
 . /lib/lsb/init-functions
 
+# As the unit's RemainAfterExit: "status" says whether start ran and stop has not undone it.
+STARTED=/run/armbian-zram-config.started
+
 case "$1" in
 	start)
 		log_action_begin_msg "Pivuan ZRAM config"
 		"${PROG}" start < /dev/null >> /run/armbian-init.log 2>&1
-		log_action_end_msg $?
+		rc=$?
+		[ "${rc}" -eq 0 ] && : > "${STARTED}"
+		log_action_end_msg ${rc}
 		;;
-	stop | restart | force-reload)
-		# Nothing to undo: this only runs once at boot.
+	stop)
+		# Turns off the zram swap this service made (as the unit's ExecStop).
+		log_action_begin_msg "Pivuan ZRAM config: stopping"
+		"${PROG}" stop < /dev/null >> /run/armbian-init.log 2>&1
+		rc=$?
+		rm -f "${STARTED}"
+		log_action_end_msg ${rc}
+		exit ${rc}
+		;;
+	restart | force-reload)
+		"$0" stop
+		"$0" start
+		;;
+	status)
+		[ -f "${STARTED}" ] || exit 3
 		;;
 	*)
-		echo "Usage: $0 {start}" >&2
+		echo "Usage: $0 {start|stop|restart|force-reload|status}" >&2
 		exit 3
 		;;
 esac

@@ -315,7 +315,7 @@ main()
 	# A live medium: / is an overlay, without a partition to grow.
 	if [[ "$(findmnt -n -o FSTYPE /)" == overlay ]]; then
 		echo "root is an overlay: nothing to resize"
-		systemctl disable armbian-resize-filesystem
+		armbian_service_disable armbian-resize-filesystem
 		exit 0
 	fi
 
