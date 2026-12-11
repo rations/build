@@ -105,6 +105,7 @@ function do_main_configuration() {
 		enable_extension "pivuan-plymouth"
 	else
 		enable_extension "armbian-config"
+		enable_extension "armbian-firstrun-gui" # the first-run setup, from the Armbian repository
 	fi
 
 	# Fix binman pkg_resources removal in setuptools >= 82. Can be removed when all U-Boot versions are >= v2025.10.
@@ -115,6 +116,12 @@ function do_main_configuration() {
 
 	# fake-hwclock 0.14 sets the clock backwards on load (Debian #1093227). No-op on other versions. Can be removed when all releases ship a fixed fake-hwclock.
 	enable_extension "fake-hwclock-load-fix"
+
+	# Kernel rebuilds only recompile what changed: patched files whose content is unchanged get their mtime back. Opt out with KERNEL_PRESERVE_MTIMES=no.
+	# Not with PATCHES_TO_GIT=yes (kernel-patches-to-git, rewrite-kernel-patches & co): the patches get committed, so there'd be nothing to restore.
+	if [[ "${KERNEL_PRESERVE_MTIMES:-yes}" != "no" && "${PATCHES_TO_GIT:-no}" != "yes" ]]; then
+		enable_extension "kernel-preserve-mtimes"
+	fi
 
 	# Network stack to use, default to network-manager; configuration can override this.
 	# Will be made read-only further down.

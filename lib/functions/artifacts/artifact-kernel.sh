@@ -21,6 +21,12 @@ function artifact_kernel_config_dump() {
 	artifact_input_variables[EXTRAWIFI]="${EXTRAWIFI:-"yes"}"
 	# Changes the kernel version: the artifact config dump in the matrix must see it.
 	artifact_input_variables[KERNEL_CVE_PATCHES]="${KERNEL_CVE_PATCHES:-"no"}"
+
+	call_extension_method "artifact_kernel_input_variables" <<- 'ARTIFACT_KERNEL_INPUT_VARIABLES'
+		*add inputs that an extension hashes into the kernel version*
+		Add them to `artifact_input_variables`, e.g. `artifact_input_variables[MY_VAR]="${MY_VAR}"`.
+		The artifact reducer merges kernel targets whose inputs match; it does not see the version.
+	ARTIFACT_KERNEL_INPUT_VARIABLES
 }
 
 # This is run in a logging section.
@@ -41,6 +47,7 @@ function artifact_kernel_prepare_version() {
 	# - Get the kernel patches hash. (@TODO currently hashing files directly, use Python patching proper)
 	# - Get the kernel .config hash, composed of
 	#    - KERNELCONFIG .config hash (contents); except if KERNEL_CONFIGURE=yes, then force "999999" (six-nines)
+	#      With KERNEL_KEEP_CONFIG=yes and an exported config in output/config, the hash covers that file.
 	#    - extensions mechanism, each hook has an array of hashes that is then hashed together; see the hooks docs.
 	# - Hash of the relevant lib/ bash sources involved, say compilation/kernel*.sh etc
 	# All those produce a version string like:
@@ -113,6 +120,10 @@ function artifact_kernel_prepare_version() {
 	# get the .config hash... also userpatches...
 	declare kernel_config_source_filename="" # which actual .config was used?
 	prepare_kernel_config_core_or_userpatches
+	# KERNEL_KEEP_CONFIG=yes builds from the exported config, so we hash that file instead.
+	if [[ "${KERNEL_KEEP_CONFIG}" == yes && -f "${DEST}/config/${LINUXCONFIG}.config" ]]; then
+		kernel_config_source_filename="${DEST}/config/${LINUXCONFIG}.config"
+	fi
 	declare hash_files="undetermined"
 	calculate_hash_for_files "${kernel_config_source_filename}"
 	config_hash="${hash_files}"
@@ -171,7 +182,7 @@ function artifact_kernel_prepare_version() {
 	# Hash the extension hooks
 	declare -a extension_hooks_to_hash=(
 		"pre_package_kernel_image" "kernel_copy_extra_sources" "pre_package_kernel_headers"
-		"kernel_extra_create_patches"
+		"kernel_extra_create_patches" "post_kernel_deb_callback"
 	)
 	declare -a extension_hooks_hashed=("$(dump_extension_method_sources_functions "${extension_hooks_to_hash[@]}")")
 	declare hash_hooks="undetermined"
@@ -316,6 +327,11 @@ function obtain_stubble_git_sha1() {
 # Input: associative array GIT_INFO_KERNEL, with GIT_SOURCE and GIT_REF members
 function obtain_kernel_git_info_and_makefile() {
 	declare -i kernel_git_cache_ttl_seconds=3600 # by default
+	# A tag doesn't move (mainline tags never do), so asking the remote again every hour just costs time: a slow remote
+	# (github.com takes up to 15s+ for torvalds/linux) stalls every build. A re-tag is picked up after 7 days, or with KERNEL_GIT_CACHE_TTL=0.
+	if [[ "${GIT_INFO_KERNEL[GIT_REF]}" == tag:* ]]; then
+		kernel_git_cache_ttl_seconds=$((7 * 24 * 3600))
+	fi
 	if [[ "${KERNEL_GIT_CACHE_TTL}" != "" ]]; then
 		kernel_git_cache_ttl_seconds="${KERNEL_GIT_CACHE_TTL}"
 		display_alert "Setting kernel git cache TTL to" "${kernel_git_cache_ttl_seconds}" "info"

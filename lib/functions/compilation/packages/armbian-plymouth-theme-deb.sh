@@ -20,13 +20,14 @@ compile_armbian-plymouth-theme() {
 
 	cd "${tmp_dir}/${plymouth_theme_armbian_dir}" || exit_with_error "can't change directory"
 
-	# set up control file
+	# set up control file. fontconfig: the plymouth initramfs hook runs fc-cache; on Ubuntu
+	# nothing else pulls it into a minimal image.
 	cat <<- END > DEBIAN/control
 		Package: armbian-plymouth-theme
 		Version: ${artifact_version}
 		Architecture: all
 		Maintainer: $MAINTAINER <$MAINTAINERMAIL>
-		Depends: plymouth, plymouth-themes
+		Depends: plymouth, plymouth-themes, fontconfig
 		Section: universe/x11
 		Priority: optional
 		Description: boot animation, logger and I/O multiplexer - Armbian theme
@@ -69,6 +70,8 @@ compile_armbian-plymouth-theme() {
 
 	run_host_command_logged install -Dm755 "${SRC}"/packages/plymouth-theme-armbian/initramfs-hook \
 		"${tmp_dir}/${plymouth_theme_armbian_dir}"/usr/share/initramfs-tools/hooks/armbian-plymouth-theme
+	run_host_command_logged install -Dm755 "${SRC}"/packages/plymouth-theme-armbian/initramfs-hook-cryptroot \
+		"${tmp_dir}/${plymouth_theme_armbian_dir}"/usr/share/initramfs-tools/hooks/armbian-plymouth-cryptroot
 
 	dpkg_deb_build "${tmp_dir}/${plymouth_theme_armbian_dir}" "armbian-plymouth-theme"
 
