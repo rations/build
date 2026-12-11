@@ -32,6 +32,15 @@ function post_repo_customize_image__install_pivuan_plymouth() {
 		|| exit_with_error "the boot splash's init script (pivuan-splash) is not started at boot" "${EXTENSION}"
 }
 
+# Plymouth starts in the initramfs, but with MODULES=most initramfs-tools adds no vc4: the splash had no
+# display until the root mount. bcm2711.conf's pre_update_initramfs__bcm2711_vc4 does this only for
+# Armbian's theme (PLYMOUTH=yes), which this extension turns off.
+function pre_update_initramfs__pivuan_splash_vc4() {
+	[[ "${LINUXFAMILY}" == bcm2711 ]] || return 0
+	grep -qx vc4 "${MOUNT}"/etc/initramfs-tools/modules 2> /dev/null ||
+		echo vc4 >> "${MOUNT}"/etc/initramfs-tools/modules
+}
+
 # cmdline.txt is written by pre_umount_final_image__write_raspi_cmdline (bcm2711.conf), after
 # the packages: add the splash options the package's postinst adds on installed systems.
 # 900_ sorts after it (hooks without a number sort as 500_).
