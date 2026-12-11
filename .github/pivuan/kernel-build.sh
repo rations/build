@@ -100,8 +100,13 @@ elif ora manifest fetch "${target}" > /dev/null 2>&1; then
 	exit 0
 fi
 
-echo "Not on ghcr.io: building it (or taking it from output/packages-hashed)."
-compile
+if [[ "${replace}" == yes ]]; then
+	# Every cache, also the re-versioned packages in output/debs, or nothing is compiled.
+	compile ARTIFACT_IGNORE_CACHE=yes
+else
+	echo "Not on ghcr.io: building it (or taking it from output/packages-hashed)."
+	compile
+fi
 [[ -f "${file}" ]] || {
 	echo "compile.sh finished but ${file} is missing" >&2
 	exit 1
