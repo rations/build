@@ -16,10 +16,13 @@
 # build dependencies with apt). Everything it downloads (the kernel source, the toolchain) stays
 # in cache/ of this checkout, so later builds only fetch what changed.
 #
-# Usage: kernel-build.sh [--push] [current|edge|legacy]
+# Usage: kernel-build.sh [--push] [--replace] [current|edge|legacy]
 #        kernel-build.sh --login
 #   --push    push the kernel to ghcr.io once it is built (it is kept in output/packages-hashed,
 #             so running again with --push does not compile it again)
+#   --replace compile it again even when ghcr.io or output/packages-hashed has this version, and
+#             push it over the one on ghcr.io: for a change that does not change the version
+#             (such as the packages' compression)
 #   branch    the kernel branch, current by default
 #   --login   log in to ghcr.io (asks for the token) and stop
 # Needs sudo, python3 and oras (sudo apt install oras). Before the first push, log in once with
@@ -35,14 +38,16 @@ set -euo pipefail
 
 push=no
 login=no
+replace=no
 branch=current
 for arg in "$@"; do
 	case "${arg}" in
 		--push) push=yes ;;
 		--login) login=yes ;;
+		--replace) replace=yes ;;
 		current | edge | legacy) branch="${arg}" ;;
 		*)
-			echo "Usage: $0 [--push] [current|edge|legacy] | --login" >&2
+			echo "Usage: $0 [--push] [--replace] [current|edge|legacy] | --login" >&2
 			exit 1
 			;;
 	esac
@@ -68,8 +73,11 @@ fi
 # KERNEL_GIT=shallow: start the kernel source from Armbian's shallow tree of this kernel series
 # (about 330 MB, once) instead of the whole Linux history (about 3.9 GB). Pivuan builds one
 # series, so the history is not needed. The tree stays in cache/git-bare/ for later builds.
+# DEB_COMPRESS=xz: outside CI Armbian packs its packages uncompressed (the kernel image 210 MB,
+# the headers 106 MB); the apt repository takes nothing over 95 MB (GitHub's file limit), so
+# apt upgrade got no kernel. The framework's own remote-cache builds use xz too.
 compile() {
-	"${src}/compile.sh" kernel BOARD=rpi4b BRANCH="${branch}" KERNEL_CONFIGURE=no PREFER_DOCKER=no KERNEL_GIT=shallow "$@"
+	"${src}/compile.sh" kernel BOARD=rpi4b BRANCH="${branch}" KERNEL_CONFIGURE=no PREFER_DOCKER=no KERNEL_GIT=shallow DEB_COMPRESS=xz "$@"
 }
 
 # The version, local file and ghcr.io name this checkout gives the kernel (one JSON line on stdout).
@@ -84,7 +92,10 @@ else:
     sys.exit("compile.sh gave no kernel information")' <<< "${info}")
 echo "Kernel ${branch}: ${version}"
 
-if ora manifest fetch "${target}" > /dev/null 2>&1; then
+if [[ "${replace}" == yes ]]; then
+	echo "--replace: building it again."
+	rm -f "${file}"
+elif ora manifest fetch "${target}" > /dev/null 2>&1; then
 	echo "ghcr.io has it (${target}): nothing to build."
 	exit 0
 fi

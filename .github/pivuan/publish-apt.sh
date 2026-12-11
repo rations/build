@@ -45,6 +45,7 @@ mkdir -p "${site}/pool/main"
 
 # 1. This build's packages into pool/main/<first letter>/<package>/.
 added=0
+too_big=0
 while IFS= read -r -d '' deb; do
 	pkg="$(dpkg-deb -f "${deb}" Package)"
 	ver="$(dpkg-deb -f "${deb}" Version)"
@@ -57,7 +58,8 @@ while IFS= read -r -d '' deb; do
 		continue
 	fi
 	if (($(stat -c %s "${deb}") > max_bytes)); then
-		echo "::warning::${pkg} ${ver} is larger than 95 MB (GitHub's file limit); not published" >&2
+		echo "::error::${pkg} ${ver} is larger than 95 MB (GitHub's file limit)" >&2
+		too_big=1
 		continue
 	fi
 	dir="${site}/pool/main/${pkg:0:1}/${pkg}"
@@ -66,6 +68,11 @@ while IFS= read -r -d '' deb; do
 	echo "added ${pkg} ${ver} ${deb_arch}"
 	added=$((added + 1))
 done < <(find "$@" -name '*.deb' -type f -print0 2> /dev/null)
+# Stop rather than publish without it: a kernel skipped this way went unnoticed for weeks.
+if ((too_big)); then
+	echo "::error::nothing published: packages over 95 MB (an uncompressed kernel? kernel-build.sh --replace --push)" >&2
+	exit 1
+fi
 if ((added == 0)); then
 	echo "::error::no packages to publish (revision ${revision}) found in: $*" >&2
 	exit 1

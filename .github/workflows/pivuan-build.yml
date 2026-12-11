@@ -185,6 +185,9 @@ jobs:
           # KEEP_HASHED_DEB_ARTIFACTS=yes: keep the unversioned packages (the compiled kernel) in
           # output/packages-hashed; every run gives them a new version, so they must be reusable.
           # DONT_BUILD_ARTIFACTS=kernel: fail instead of compiling a kernel missing from ghcr.io.
+          # The kernel always comes from ghcr.io: drop cached copies, so one replaced there
+          # (kernel-build.sh --replace, same version) is fetched again.
+          rm -fv output/packages-hashed/kernel-*.tar output/packages-hashed/global/linux-{image,headers,dtb,libc-dev}-*
           ./compile.sh build \
             BOARD="${BOARD}" \
             BRANCH="${KERNEL_BRANCH}" \
